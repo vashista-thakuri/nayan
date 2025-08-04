@@ -4,3 +4,4 @@ langchain_mcp_adapters
 langgraph
 mlflow
 databricks_langchain
+pygame

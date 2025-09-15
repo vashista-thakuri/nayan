@@ -10,7 +10,7 @@ from elevenL import stream_tts
 model = ChatDatabricks(endpoint="databricks-claude-3-7-sonnet", temperature=0.9)
 
 try:
-    with open("prompt.md", "r", encoding="utf-8") as f:
+    with open("main/prompt.md", "r", encoding="utf-8") as f:
         prompt = f.read()
 except FileNotFoundError:
     print("prompt.md not found. Falling back to empty prompt.")
@@ -19,7 +19,7 @@ except FileNotFoundError:
 print("Connecting to MCP server...")
 server_params = StdioServerParameters(
     command="python",
-    args=["tools.py"],
+    args=["main/tools.py"],
 )
 
 async def main():

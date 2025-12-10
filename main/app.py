@@ -7,7 +7,7 @@ from databricks_langchain import ChatDatabricks
 from langchain_core.messages import HumanMessage
 from elevenL import stream_tts
 
-model = ChatDatabricks(endpoint="databricks-claude-3-7-sonnet", temperature=0.9)
+model = ChatDatabricks(endpoint="databricks-claude-sonnet-4", temperature=0.9)
 
 try:
     with open("main/prompt.md", "r", encoding="utf-8") as f:

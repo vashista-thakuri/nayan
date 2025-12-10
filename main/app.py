@@ -1,6 +1,7 @@
 import asyncio
 from langchain_mcp_adapters.tools import load_mcp_tools
 from langchain.agents import create_agent
+from langchain.agents.middleware import (ModelCallLimitMiddleware, ToolRetryMiddleware, TodoListMiddleware, ToolCallLimitMiddleware)
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from databricks_langchain import ChatDatabricks
@@ -30,7 +31,24 @@ async def main():
             agent = create_agent(
                 model=model,
                 tools=tools,
-                system_prompt=prompt
+                system_prompt=prompt,
+                middleware=[
+                    ModelCallLimitMiddleware(
+                        thread_limit=50,  
+                        run_limit=20,     
+                        exit_behavior="end",
+                    ),
+                    ToolCallLimitMiddleware(
+                        thread_limit=30,  
+                        run_limit=10,     
+                    ),
+                    ToolRetryMiddleware(
+                        max_retries=3,
+                        backoff_factor=2.0,
+                        initial_delay=1.0,
+                    ),
+                    TodoListMiddleware(),
+                ]
             )
             messages = []
             while True:

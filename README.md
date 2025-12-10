@@ -1,9 +1,10 @@
 # Nayan – Action‑Oriented Personal AI Assistant
 
-Nayan is a terminal‑based personal assistant that combines LangChain + LangGraph (ReAct agent), Databricks hosted Claude model endpoint, and an MCP (Model Context Protocol) tool server to execute real actions: scheduling placeholders, reminders, simulated CI/CD, lightweight code review heuristics, IoT state simulation, messaging stubs, and summarization. Optional ElevenLabs TTS can voice agent responses.
+Nayan is a terminal‑based personal assistant that combines LangChain + LangGraph (ReAct agent), Databricks hosted Claude model endpoint, and an MCP (Model Context Protocol) tool server to execute real actions: scheduling placeholders, reminders, simulated CI/CD, lightweight code review heuristics, IoT state simulation, messaging stubs, and summarization. Features voice input support and optional ElevenLabs TTS for voice responses.
 
 ---
 ## Key Features
+- **Voice Input** - Speak commands naturally using speech recognition (optional)
 - ReAct agent loop (LangGraph) with Databricks `ChatDatabricks` LLM
 - MCP stdio tool server (FastMCP) exposing modular @mcp.tool() functions
 - Structured system prompt enforcing output discipline & tool usage reasoning
@@ -32,6 +33,7 @@ The interactive loop accumulates `messages` (LangChain message objects). When th
 ## Requirements
 - Python 3.11+ (3.13 compatible)
 - Databricks workspace credentials (for `databricks_langchain`)
+- (Optional) Microphone for voice input
 - (Optional) ElevenLabs API key for TTS
 
 ### Python Dependencies
@@ -44,6 +46,8 @@ langgraph
 mlflow
 databricks_langchain
 pygame
+SpeechRecognition
+PyAudio
 ```
 Install via pip after creating a virtual environment.
 
@@ -71,6 +75,7 @@ venv/Scripts/Activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 python main/app.py
+python main/app.py --voice
 ```
 ### macOS / Linux
 ```

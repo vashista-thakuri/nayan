@@ -1,4 +1,5 @@
 import asyncio
+import sys
 from langchain_mcp_adapters.tools import load_mcp_tools
 from langchain.agents import create_agent
 from langchain.agents.middleware import (ModelCallLimitMiddleware, ToolRetryMiddleware, TodoListMiddleware, ToolCallLimitMiddleware)
@@ -7,6 +8,7 @@ from mcp.client.stdio import stdio_client
 from databricks_langchain import ChatDatabricks
 from langchain_core.messages import HumanMessage
 from elevenL import stream_tts
+from voice_input import VoiceInput
 
 model = ChatDatabricks(endpoint="databricks-claude-sonnet-4", temperature=0.9)
 
@@ -24,6 +26,18 @@ server_params = StdioServerParameters(
 )
 
 async def main():
+    use_voice = "--voice" in sys.argv or "-v" in sys.argv
+
+    voice = None
+    if use_voice:
+        voice = VoiceInput()
+        print("\n Voice mode enabled!")
+        if not voice.test_microphone():
+            print("Microphone test failed. Falling back to text mode.")
+            use_voice = False
+    else:
+        print("\nText mode enabled. Use --voice or -v flag to enable voice input.")
+    
     async with stdio_client(server_params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
@@ -52,8 +66,22 @@ async def main():
             )
             messages = []
             while True:
-                user_input = input("\nYou: ")
-                if user_input.strip().lower() in ["exit", "quit"]:
+                if use_voice and voice:
+                    try:
+                        user_input = voice.listen()
+                        if user_input is None:
+                            print("Say 'exit' or 'quit' to end, or just press Enter to skip")
+                            continue
+                    except KeyboardInterrupt:
+                        print("\nSwitching to text mode for this input...")
+                        user_input = input("\nYou (text): ")
+                else:
+                    user_input = input("\nYou: ")
+                
+                if not user_input or not user_input.strip():
+                    continue
+                    
+                if user_input.strip().lower() in ["exit", "quit", "stop", "bye"]:
                     print("Exiting chat.")
                     break
                 messages.append(HumanMessage(content=user_input))

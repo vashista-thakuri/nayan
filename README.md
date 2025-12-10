@@ -65,9 +65,9 @@ If you skip TTS, leave the ElevenLabs variables unset and keep the `stream_tts` 
 ## Setup & Run
 ### Windows (PowerShell)
 ```
-python -m venv venv
+py -3.12 -m venv venv
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
-venv\Scripts\Activate
+venv/Scripts/Activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 python main/app.py

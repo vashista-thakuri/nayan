@@ -1,6 +1,6 @@
 import asyncio
 from langchain_mcp_adapters.tools import load_mcp_tools
-from langgraph.prebuilt import create_react_agent 
+from langchain.agents import create_agent
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from databricks_langchain import ChatDatabricks
@@ -27,11 +27,10 @@ async def main():
         async with ClientSession(read, write) as session:
             await session.initialize()
             tools = await load_mcp_tools(session)
-            agent = create_react_agent(
+            agent = create_agent(
                 model=model,
                 tools=tools,
-                prompt=prompt,
-                verbose=True,
+                system_prompt=prompt
             )
             messages = []
             while True:

@@ -55,6 +55,23 @@ def contact_info(name: str) -> str:
     return f"No contact information found for {name}."
 
 @mcp.tool()
+def list_contacts() -> str:
+    """List all available contacts in the directory.
+
+    Returns:
+        str: Formatted list of all contacts with their information.
+    """
+    contacts = {
+        "mira": "8018018018",
+        "ananya": "9018018018",
+        "marc": "9158618018",
+    }
+    if not contacts:
+        return "No contacts available."
+    lines = [f"- {name.capitalize()}: {phone}" for name, phone in contacts.items()]
+    return "Available Contacts:\n" + "\n".join(lines)
+
+@mcp.tool()
 def send_message(contact: str, message: str) -> str:
     """Simulate sending a short message to a contact.
 
@@ -188,6 +205,18 @@ def ci_pipeline_status(pipeline: str) -> str:
     status = STATE["pipelines"].get(pipeline, "unknown")
     return f"Pipeline {pipeline} status: {status}"
 
+@mcp.tool()
+def ci_list_pipelines() -> str:
+    """List all registered pipelines and their current status.
+
+    Returns:
+        str: Formatted list of all pipelines with their status or a message if none exist.
+    """
+    if not STATE["pipelines"]:
+        return "No pipelines have been triggered yet."
+    lines = [f"- {name}: {status}" for name, status in STATE["pipelines"].items()]
+    return "Pipeline Status:\n" + "\n".join(lines)
+
 # ---------------- Code Review ----------------
 @mcp.tool()
 def code_review_summary(diff: str) -> str:
@@ -220,6 +249,37 @@ def code_review_summary(diff: str) -> str:
             uniq.append(f)
     return "Code Review Notes:\n- " + "\n- ".join(uniq)
 
+@mcp.tool()
+def analyze_code_complexity(code: str) -> str:
+    """Analyze code complexity metrics including line count, function count, and nesting depth.
+
+    Provides basic metrics to assess code maintainability.
+
+    Args:
+        code (str): Source code to analyze.
+
+    Returns:
+        str: Analysis report with complexity metrics.
+    """
+    lines = code.splitlines()
+    total_lines = len(lines)
+    non_empty = sum(1 for line in lines if line.strip())
+    function_defs = sum(1 for line in lines if line.strip().startswith('def '))
+    class_defs = sum(1 for line in lines if line.strip().startswith('class '))
+    
+    max_indent = 0
+    for line in lines:
+        if line.strip():
+            indent = len(line) - len(line.lstrip())
+            max_indent = max(max_indent, indent // 4)
+    
+    return f"""Code Complexity Analysis:
+- Total lines: {total_lines}
+- Non-empty lines: {non_empty}
+- Functions: {function_defs}
+- Classes: {class_defs}
+- Max nesting depth: {max_indent} levels"""
+
 # ---------------- Research & Summarization ----------------
 @mcp.tool()
 def summarize_text(text: str, max_words: int = 120) -> str:
@@ -245,6 +305,34 @@ def summarize_text(text: str, max_words: int = 120) -> str:
         out.append(s)
         count += w
     return " ".join(out)
+
+@mcp.tool()
+def summarize_documentation(doc_text: str, focus_area: str = "") -> str:
+    """Summarize technical documentation with optional focus on specific topics.
+
+    Args:
+        doc_text (str): Documentation text to summarize.
+        focus_area (str, optional): Specific topic to focus on (e.g., 'API', 'setup', 'deployment').
+
+    Returns:
+        str: Focused summary of the documentation.
+    """
+    if focus_area:
+        # Try to extract sections related to focus area
+        lines = doc_text.split('\n')
+        relevant_lines = []
+        in_section = False
+        for line in lines:
+            if focus_area.lower() in line.lower():
+                in_section = True
+            if in_section:
+                relevant_lines.append(line)
+                if line.startswith('#') and focus_area.lower() not in line.lower() and len(relevant_lines) > 5:
+                    break
+        if relevant_lines:
+            doc_text = '\n'.join(relevant_lines[:50])
+    
+    return summarize_text(doc_text, max_words=150)
 
 @mcp.tool()
 def research_stub(query: str, max_results: int = 5) -> str:
@@ -281,6 +369,39 @@ def iot_device_command(device: str, command: str, value: str = "") -> str:
     STATE["devices"][device][command] = value or "1"
     return f"Device {device}: set {command}={STATE['devices'][device][command]}"
 
+@mcp.tool()
+def iot_list_devices() -> str:
+    """List all registered IoT devices and their current state.
+
+    Returns:
+        str: Formatted list of all devices with their current settings.
+    """
+    if not STATE["devices"]:
+        return "No IoT devices registered."
+    lines = []
+    for device, commands in STATE["devices"].items():
+        status = ", ".join(f"{k}={v}" for k, v in commands.items())
+        lines.append(f"- {device}: {status}")
+    return "IoT Devices:\n" + "\n".join(lines)
+
+@mcp.tool()
+def iot_device_status(device: str) -> str:
+    """Get the current status of a specific IoT device.
+
+    Args:
+        device (str): Device identifier to query.
+
+    Returns:
+        str: Current state of the device or not found message.
+    """
+    if device not in STATE["devices"]:
+        return f"Device '{device}' not found. Use iot_list_devices to see available devices."
+    status = STATE["devices"][device]
+    if not status:
+        return f"Device '{device}' has no commands set."
+    commands = ", ".join(f"{k}={v}" for k, v in status.items())
+    return f"Device '{device}' status: {commands}"
+
 # ---------------- Diagnostic ----------------
 @mcp.tool()
 def system_state_snapshot() -> str:
@@ -295,6 +416,38 @@ def system_state_snapshot() -> str:
         f"meetings={len(STATE['meetings'])}; reminders={len(STATE['reminders'])}; "
         f"pipelines={len(STATE['pipelines'])}; messages={len(STATE['messages'])}; devices={len(STATE['devices'])}"
     )
+
+@mcp.tool()
+def system_health_check() -> str:
+    """Perform a comprehensive system health check.
+
+    Checks all subsystems and reports their operational status.
+
+    Returns:
+        str: Detailed health report of all system components.
+    """
+    health = []
+    
+    # Check meetings
+    upcoming_meetings = [m for m in STATE["meetings"] if m["start"] >= datetime.now().isoformat()]
+    health.append(f"✓ Meetings: {len(upcoming_meetings)} upcoming, {len(STATE['meetings'])} total")
+    
+    # Check reminders
+    active_reminders = [r for r in STATE["reminders"] if r["due"] >= datetime.now().isoformat()]
+    health.append(f"✓ Reminders: {len(active_reminders)} active, {len(STATE['reminders'])} total")
+    
+    # Check pipelines
+    running_pipelines = sum(1 for status in STATE["pipelines"].values() if status == "running")
+    failed_pipelines = sum(1 for status in STATE["pipelines"].values() if status == "failed")
+    health.append(f"✓ Pipelines: {running_pipelines} running, {failed_pipelines} failed, {len(STATE['pipelines'])} total")
+    
+    # Check devices
+    health.append(f"✓ IoT Devices: {len(STATE['devices'])} registered")
+    
+    # Check messages
+    health.append(f"✓ Messages: {len(STATE['messages'])} sent")
+    
+    return "System Health Check:\n" + "\n".join(health)
 
 if __name__ == "__main__":
     print("MCP server running on stdio (for MCP clients)")

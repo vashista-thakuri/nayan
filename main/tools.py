@@ -1,5 +1,5 @@
 from mcp.server.fastmcp import FastMCP
-from datetime import datetime
+from datetime import datetime, timedelta
 import uuid
 import random
 import re
@@ -172,54 +172,168 @@ def send_message(contact: str, message: str) -> str:
 
 # ---------------- Scheduling ----------------
 @mcp.tool()
-def schedule_meeting(title: str, start_iso: str, duration_minutes: int = 30, attendees_csv: str = "") -> str:
-    """Create an in‑memory meeting entry.
+def schedule_meeting(
+    title: str, 
+    start_iso: str, 
+    duration_minutes: int = 60, 
+    attendees: str = "",
+    description: str = "",
+    location: str = ""
+) -> str:
+    """Schedule a meeting in Google Calendar with attendees.
 
-    Expects an ISO 8601 local datetime string (YYYY-MM-DDTHH:MM). No timezone conversion
-    or conflict detection is performed; this is a minimal placeholder for later calendar
-    integration.
+    Creates a meeting event in your Google Calendar and automatically sends
+    invitations to all attendees. Supports physical locations or video call links.
 
     Args:
-        title (str): Meeting subject/title.
-        start_iso (str): Start timestamp in ISO format (e.g. '2025-09-23T09:30').
-        duration_minutes (int, optional): Meeting length in minutes. Defaults to 30.
-        attendees_csv (str, optional): Comma‑separated list of attendee identifiers.
+        title (str): Meeting title/subject (e.g., "Team Standup", "Project Review").
+        start_iso (str): Start time in ISO format (YYYY-MM-DDTHH:MM[:SS]).
+                        Example: "2025-12-13T14:30" for Dec 13, 2025 at 2:30 PM.
+        duration_minutes (int, optional): Meeting duration in minutes. Defaults to 60.
+        attendees (str, optional): Comma-separated email addresses of attendees.
+                                   Example: "john@example.com, jane@company.com".
+        description (str, optional): Meeting description, agenda, or notes.
+        location (str, optional): Meeting location (room name, address, or video link).
 
     Returns:
-        str: A confirmation line with generated meeting ID or an error string if
-            the datetime was invalid.
+        str: Success message with meeting details and attendee notifications,
+             or error message if scheduling fails.
     """
     try:
-        start = datetime.fromisoformat(start_iso)
+        start_datetime = datetime.fromisoformat(start_iso)
     except ValueError:
-        return "Invalid datetime format. Use ISO like 2025-09-23T09:30"
-    meeting_id = str(uuid.uuid4())[:8]
-    attendees = [a.strip() for a in attendees_csv.split(',') if a.strip()]
-    entry = {
-        "id": meeting_id,
-        "title": title,
-        "start": start_iso,
-        "duration_minutes": duration_minutes,
-        "attendees": attendees,
-    }
-    STATE["meetings"].append(entry)
-    return f"Meeting scheduled ({meeting_id}) {title} at {start_iso} for {duration_minutes}m."
+        return "❌ Invalid datetime format. Use ISO format: YYYY-MM-DDTHH:MM (e.g., 2025-12-13T14:30)"
+    
+    # Parse attendees
+    attendee_list = []
+    if attendees.strip():
+        attendee_list = [email.strip() for email in attendees.split(",") if email.strip()]
+    
+    # Try Google Calendar
+    calendar = get_calendar_service()
+    if calendar:
+        event_id = calendar.create_meeting_event(
+            title=title,
+            start_datetime=start_datetime,
+            duration_minutes=duration_minutes,
+            attendees=attendee_list if attendee_list else None,
+            description=description if description else None,
+            location=location if location else None
+        )
+        
+        if event_id:
+            end_time = start_datetime + timedelta(minutes=duration_minutes)
+            response = f"✅ **Meeting scheduled in Google Calendar!**\n\n"
+            response += f"📅 **{title}**\n"
+            response += f"⏰ {start_datetime.strftime('%B %d, %Y at %I:%M %p')} - {end_time.strftime('%I:%M %p')}\n"
+            response += f"⏱️  Duration: {duration_minutes} minutes\n"
+            
+            if location:
+                response += f"📍 Location: {location}\n"
+            
+            if attendee_list:
+                response += f"👥 Attendees ({len(attendee_list)}):\n"
+                for email in attendee_list:
+                    response += f"   • {email}\n"
+                response += f"\n📧 Calendar invitations sent to all attendees!\n"
+            
+            if description:
+                response += f"\n📝 Description: {description}\n"
+            
+            response += f"\n🔑 Event ID: {event_id[:12]}"
+            return response
+        else:
+            # Fallback to local storage
+            meeting_id = str(uuid.uuid4())[:8]
+            entry = {
+                "id": meeting_id,
+                "title": title,
+                "start": start_iso,
+                "duration_minutes": duration_minutes,
+                "attendees": attendee_list,
+                "description": description,
+                "location": location,
+            }
+            STATE["meetings"].append(entry)
+            return f"⚠️ Calendar API unavailable. Meeting stored locally ({meeting_id}).\nTitle: {title}\nStart: {start_iso}\nDuration: {duration_minutes}m\nAttendees: {', '.join(attendee_list) if attendee_list else 'None'}"
+    else:
+        # Fallback to local storage
+        meeting_id = str(uuid.uuid4())[:8]
+        entry = {
+            "id": meeting_id,
+            "title": title,
+            "start": start_iso,
+            "duration_minutes": duration_minutes,
+            "attendees": attendee_list,
+            "description": description,
+            "location": location,
+        }
+        STATE["meetings"].append(entry)
+        return f"⚠️ Google Calendar not configured. Meeting stored locally ({meeting_id}).\nSet up Calendar API for proper scheduling and invitations."
 
 @mcp.tool()
-def list_meetings(limit: int = 5) -> str:
-    """List upcoming in‑memory meetings.
+def list_meetings(limit: int = 10) -> str:
+    """List upcoming meetings from Google Calendar.
+
+    Retrieves scheduled meetings from your Google Calendar with full details
+    including attendees, location, and descriptions.
 
     Args:
-        limit (int, optional): Maximum number of meetings to return. Defaults to 5.
+        limit (int, optional): Max number of meetings to return. Defaults to 10.
 
     Returns:
-        str: Newline‑separated summary rows or a message if none exist.
+        str: Formatted list of upcoming meetings with all details,
+             or message if none found.
     """
-    upcoming = sorted(STATE["meetings"], key=lambda m: m["start"])[:limit]
-    if not upcoming:
-        return "No meetings scheduled."
-    lines = [f"{m['id']}: {m['title']} @ {m['start']} ({m['duration_minutes']}m)" for m in upcoming]
-    return "\n".join(lines)
+    # Try Google Calendar first
+    calendar = get_calendar_service()
+    if calendar:
+        meetings = calendar.list_upcoming_meetings(limit)
+        if meetings:
+            lines = []
+            for m in meetings:
+                # Format datetime
+                try:
+                    start_dt = datetime.fromisoformat(m['start'].replace('Z', '+00:00'))
+                    end_dt = datetime.fromisoformat(m['end'].replace('Z', '+00:00'))
+                    time_str = f"{start_dt.strftime('%b %d, %Y at %I:%M %p')} - {end_dt.strftime('%I:%M %p')}"
+                except:
+                    time_str = f"{m['start']} - {m['end']}"
+                
+                meeting_info = f"📅 **{m['title']}**\n"
+                meeting_info += f"   ⏰ {time_str}\n"
+                
+                if m['location']:
+                    meeting_info += f"   📍 {m['location']}\n"
+                
+                if m['attendees']:
+                    meeting_info += f"   👥 Attendees: {', '.join(m['attendees'])}\n"
+                
+                if m['description']:
+                    desc_preview = m['description'][:100] + '...' if len(m['description']) > 100 else m['description']
+                    meeting_info += f"   📝 {desc_preview}\n"
+                
+                meeting_info += f"   🔗 {m['link']}"
+                lines.append(meeting_info)
+            
+            return f"📆 **Upcoming Meetings from Google Calendar:**\n\n" + "\n\n".join(lines)
+        else:
+            # Check local storage
+            if STATE["meetings"]:
+                upcoming = sorted(STATE["meetings"], key=lambda m: m["start"])[:limit]
+                return "⚠️ Google Calendar: No meetings found.\n\n**Local meetings:**\n" + "\n".join(
+                    f"{m['id']}: {m['title']} @ {m['start']} ({m['duration_minutes']}m) - Attendees: {', '.join(m.get('attendees', []))}" 
+                    for m in upcoming
+                )
+            else:
+                return "No meetings scheduled. Use schedule_meeting to create one!"
+    else:
+        # Use local storage
+        if not STATE["meetings"]:
+            return "No meetings scheduled."
+        upcoming = sorted(STATE["meetings"], key=lambda m: m["start"])[:limit]
+        lines = [f"{m['id']}: {m['title']} @ {m['start']} ({m['duration_minutes']}m)" for m in upcoming]
+        return "⚠️ Google Calendar not configured. Showing local meetings:\n" + "\n".join(lines)
 
 @mcp.tool()
 def add_reminder(text: str, due_iso: str) -> str:

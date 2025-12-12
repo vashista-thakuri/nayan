@@ -235,6 +235,165 @@ class CalendarService:
         except Exception as e:
             print(f"Failed to delete reminder: {e}")
             return False
+    
+    def create_meeting_event(self, title: str, start_datetime: datetime, 
+                            duration_minutes: int = 60, 
+                            attendees: Optional[List[str]] = None,
+                            description: Optional[str] = None,
+                            location: Optional[str] = None) -> Optional[str]:
+        """Create a calendar meeting event with attendees.
+        
+        Args:
+            title: Meeting title/summary
+            start_datetime: Meeting start time
+            duration_minutes: Meeting duration in minutes (default: 60)
+            attendees: List of attendee email addresses
+            description: Meeting description/agenda
+            location: Meeting location (physical or virtual link)
+        
+        Returns:
+            Event ID if successful, None otherwise
+        """
+        if not self.service:
+            return None
+        
+        try:
+            # Calculate end time
+            end_time = start_datetime + timedelta(minutes=duration_minutes)
+            
+            # Build event object
+            event = {
+                'summary': title,
+                'start': {
+                    'dateTime': start_datetime.isoformat(),
+                    'timeZone': 'Asia/Kolkata',
+                },
+                'end': {
+                    'dateTime': end_time.isoformat(),
+                    'timeZone': 'Asia/Kolkata',
+                },
+                'reminders': {
+                    'useDefault': False,
+                    'overrides': [
+                        {'method': 'popup', 'minutes': 10},
+                        {'method': 'email', 'minutes': 30},
+                    ],
+                },
+                'colorId': '9',  # Blue color for meetings
+            }
+            
+            # Add optional fields
+            if description:
+                event['description'] = description
+            
+            if location:
+                event['location'] = location
+            
+            if attendees:
+                event['attendees'] = [{'email': email.strip()} for email in attendees]
+                # Send notifications to attendees
+                event['sendUpdates'] = 'all'
+            
+            result = self.service.events().insert(
+                calendarId='primary',
+                body=event,
+                sendUpdates='all' if attendees else 'none'
+            ).execute()
+            
+            return result.get('id')
+        
+        except HttpError as error:
+            print(f"Calendar API error: {error}")
+            return None
+        except Exception as e:
+            print(f"Failed to create meeting: {e}")
+            return None
+    
+    def list_upcoming_meetings(self, limit: int = 10) -> List[Dict]:
+        """List upcoming meeting events.
+        
+        Args:
+            limit: Maximum number of meetings to return
+        
+        Returns:
+            List of meeting dictionaries with details
+        """
+        if not self.service:
+            return []
+        
+        try:
+            # Get events from now onwards
+            now = datetime.utcnow().isoformat() + 'Z'
+            
+            events_result = self.service.events().list(
+                calendarId='primary',
+                timeMin=now,
+                maxResults=limit,
+                singleEvents=True,
+                orderBy='startTime'
+            ).execute()
+            
+            events = events_result.get('items', [])
+            
+            meetings = []
+            for event in events:
+                # Skip reminder events
+                summary = event.get('summary', '')
+                if '⏰ Reminder:' in summary:
+                    continue
+                
+                start = event['start'].get('dateTime', event['start'].get('date'))
+                end = event['end'].get('dateTime', event['end'].get('date'))
+                
+                attendees = []
+                if 'attendees' in event:
+                    attendees = [a.get('email', '') for a in event['attendees']]
+                
+                meetings.append({
+                    'id': event['id'],
+                    'title': summary,
+                    'start': start,
+                    'end': end,
+                    'location': event.get('location', ''),
+                    'description': event.get('description', ''),
+                    'attendees': attendees,
+                    'link': event.get('htmlLink', '')
+                })
+            
+            return meetings
+        
+        except HttpError as error:
+            print(f"Calendar API error: {error}")
+            return []
+        except Exception as e:
+            print(f"Failed to list meetings: {e}")
+            return []
+    
+    def delete_meeting(self, event_id: str) -> bool:
+        """Delete a meeting event.
+        
+        Args:
+            event_id: Google Calendar event ID
+        
+        Returns:
+            True if deleted successfully, False otherwise
+        """
+        if not self.service:
+            return False
+        
+        try:
+            self.service.events().delete(
+                calendarId='primary',
+                eventId=event_id,
+                sendUpdates='all'  # Notify attendees
+            ).execute()
+            return True
+        except HttpError as error:
+            print(f"Calendar API error: {error}")
+            return False
+        except Exception as e:
+            print(f"Failed to delete meeting: {e}")
+            return False
 
 
 # Singleton instance

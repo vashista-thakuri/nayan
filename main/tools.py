@@ -107,19 +107,48 @@ def list_contacts() -> str:
 
 @mcp.tool()
 def send_message(contact: str, message: str) -> str:
-    """Simulate sending a short message to a contact.
+    """Send an SMS message to a contact using Twilio.
 
-    Appends the message to an in‑memory log; no external delivery occurs.
+    Sends an actual SMS through Twilio API. Also logs the message to in-memory state.
 
     Args:
-        contact (str): Recipient identifier (name, phone number, or handle).
+        contact (str): Recipient identifier (name, phone number, or handle). 
+                      Can be a contact name or phone number in E.164 format.
         message (str): Body/content of the message.
 
     Returns:
-        str: Confirmation string indicating the simulated send succeeded.
+        str: Confirmation string with message SID if successful, or error message.
     """
-    STATE["messages"].append({"contact": contact, "message": message})
-    return f"Message sent to {contact}."
+    if not twilio_client:
+        return "Error: Twilio is not configured. Please check your environment variables."
+    
+    if not twilio_phone_number:
+        return "Error: TWILIO_PHONE_NUMBER not set in environment variables."
+    
+    # Check if contact is a name in contacts list
+    contacts = {
+        "vashista": "+918016893838",
+        "ananya": "+919018018018",
+        "marc": "+919158618018",
+    }
+    
+    # Resolve contact name to phone number if needed
+    phone_number = contact
+    if contact.lower() in contacts:
+        phone_number = contacts[contact.lower()]
+    elif not contact.startswith('+'):
+        return f"Contact '{contact}' not found. Use a phone number in E.164 format (e.g., +919876543210) or a known contact name."
+    
+    try:
+        sms = twilio_client.messages.create(
+            body=message,
+            from_=twilio_phone_number,
+            to=phone_number
+        )
+        STATE["messages"].append({"contact": contact, "message": message, "sid": sms.sid})
+        return f"Message sent to {contact} ({phone_number}). Message SID: {sms.sid}"
+    except Exception as e:
+        return f"Failed to send message to {contact}: {str(e)}"
 
 # ---------------- Scheduling ----------------
 @mcp.tool()

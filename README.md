@@ -64,10 +64,6 @@ TWILIO_ACCOUNT_SID=your_account_sid
 TWILIO_AUTH_TOKEN=your_auth_token
 TWILIO_PHONE_NUMBER=your_twilio_phone_number
 
-# Bing News Search API (for news fetching)
-# Sign up at: https://azure.microsoft.com/en-us/services/cognitive-services/bing-news-search-api/
-BING_NEWS_API_KEY=your_bing_news_api_key
-
 # ElevenLabs (optional TTS)
 ELEVEN_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 VOICE_ID=<voice_id>

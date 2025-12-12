@@ -40,6 +40,10 @@ else:
 newsapi_key = os.environ.get("NEWSAPI_KEY")
 newsapi_endpoint = "https://newsapi.org/v2/everything"
 
+# Web Search API Configuration - SearchAPI.io
+searchapi_key = os.environ.get("SEARCHAPI_API_KEY")
+searchapi_endpoint = "https://www.searchapi.io/api/v1/search"
+
 STATE = {
     "meetings": [],  
     "reminders": [], 
@@ -826,6 +830,72 @@ def search_web_news(query: str, max_articles: int = 5, location: str = "en-IN") 
         
     except requests.RequestException as e:
         return f"Error fetching news from NewsAPI: {str(e)}"
+
+@mcp.tool()
+def web_search(query: str, max_results: int = 5) -> str:
+    """Search the web using SearchAPI.io and return structured results.
+
+    Performs a general web search to find information on any topic. Returns
+    organic search results with titles, URLs, snippets, and rankings from Google.
+    Useful for research, fact-checking, finding information, or answering questions.
+
+    Args:
+        query (str): Search query (e.g., "Python best practices", "Darjeeling weather", "latest AI news").
+        max_results (int, optional): Maximum number of search results to return. Defaults to 5.
+
+    Returns:
+        str: Formatted list of search results with titles, URLs, and snippets,
+             or error message if API is not configured or fails.
+    """
+    if not searchapi_key:
+        return """❌ SearchAPI not configured.
+
+**Setup Instructions:**
+   • Get free API key: https://www.searchapi.io/
+   • Sign up for free tier (100 searches/month)
+   • Add to .env: SEARCHAPI_API_KEY=your_key_here
+   • Restart the app"""
+    
+    try:
+        params = {
+            "engine": "google",
+            "q": query,
+            "num": max_results,
+            "api_key": searchapi_key
+        }
+        
+        response = requests.get(
+            searchapi_endpoint,
+            params=params,
+            timeout=15,
+            verify=False
+        )
+        response.raise_for_status()
+        
+        data = response.json()
+        organic_results = data.get("organic_results", [])
+        
+        if not organic_results:
+            return f"No search results found for query: '{query}'"
+        
+        result = f"🔍 **Web Search: '{query}'** ({len(organic_results)} results)\n\n"
+        
+        for item in organic_results:
+            position = item.get("position", "?")
+            title = item.get("title", "Untitled")
+            url = item.get("link", "")
+            snippet = item.get("snippet", "No description available")
+            
+            result += f"{position}. **{title}**\n"
+            result += f"   {snippet}\n"
+            result += f"   🔗 {url}\n\n"
+        
+        return result
+        
+    except requests.RequestException as e:
+        return f"Error performing web search: {str(e)}"
+    except Exception as e:
+        return f"Unexpected error during web search: {str(e)}"
 
 # ---------------- Diagnostic ----------------
 @mcp.tool()

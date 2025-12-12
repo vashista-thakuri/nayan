@@ -1,10 +1,27 @@
 from mcp.server.fastmcp import FastMCP
-from datetime import datetime, timedelta
+from datetime import datetime
 import uuid
 import random
 import re
+import os
+from dotenv import load_dotenv
+from twilio.rest import Client
+from twilio.http.http_client import TwilioHttpClient
+
+load_dotenv(".env")
 
 mcp = FastMCP("nayan")
+
+account_sid = os.environ.get("TWILIO_ACCOUNT_SID")
+auth_token = os.environ.get("TWILIO_AUTH_TOKEN")
+twilio_phone_number = os.environ.get("TWILIO_PHONE_NUMBER")
+
+if account_sid and auth_token:
+    http_client = TwilioHttpClient()
+    http_client.session.verify = False
+    twilio_client = Client(account_sid, auth_token, http_client=http_client)
+else:
+    twilio_client = None
 
 STATE = {
     "meetings": [],  
@@ -16,43 +33,60 @@ STATE = {
 
 # ---------------- Communication ----------------
 @mcp.tool()
-def call_phone_number(phone_number: str) -> str:
-    """Simulate placing a phone call.
+def call_phone_number(phone_number: str, message: str = "Hello, this is a call from Nayan AI assistant.") -> str:
+    """Place a phone call using Twilio.
 
-    This is a lightweight placeholder that pretends to initiate a phone call. In a real
-    implementation this would dispatch to a telephony API / softphone integration.
+    Initiates an actual phone call through Twilio API. The call will use text-to-speech
+    to deliver the specified message.
 
     Args:
-        phone_number (str): The destination phone number. Formatting is not validated;
-            the caller is responsible for providing a dialable string.
+        phone_number (str): The destination phone number in E.164 format (e.g., +919876543210).
+        message (str): The message to speak during the call. Defaults to a greeting.
 
     Returns:
-        str: A human‑readable status message indicating the simulated call action.
+        str: A status message with the call SID if successful, or an error message.
     """
-    return f"Calling {phone_number}..."
+    if not twilio_client:
+        return "Error: Twilio is not configured. Please check your environment variables."
+    
+    if not twilio_phone_number:
+        return "Error: TWILIO_PHONE_NUMBER not set in environment variables."
+    
+    try:
+        twiml = f"<Response><Say>{message}</Say></Response>"
+        call = twilio_client.calls.create(
+            twiml=twiml,
+            to=phone_number,
+            from_=twilio_phone_number,
+        )
+        return f"Call initiated successfully to {phone_number}. Call SID: {call.sid}"
+    except Exception as e:
+        return f"Failed to place call to {phone_number}: {str(e)}"
 
 @mcp.tool()
-def contact_info(name: str) -> str:
-    """Retrieve contact information for a known person.
+def call_contact(name: str, message: str = "Hello, this is a call from Nayan AI assistant.") -> str:
+    """Call a contact from your contact list using Twilio.
 
-    Looks up a simple in‑memory directory. Matching is case‑insensitive.
+    Looks up the contact by name and places a phone call using Twilio.
 
     Args:
-        name (str): Person's name (e.g., 'Mira').
+        name (str): Contact's name (e.g., 'Mira'). Case-insensitive.
+        message (str): The message to speak during the call. Defaults to a greeting.
 
     Returns:
-        str: Either the contact details string or a message stating that the
-            contact was not found.
+        str: Status message indicating call success or failure.
     """
-    contact_info = {
-        "mira": "8018018018",
-        "ananya": "9018018018",
-        "marc": "9158618018",
+    contacts = {
+        "vashista": "+918016893838",
+        "ananya": "+919018018018",
+        "marc": "+919158618018",
     }
     key = name.lower()
-    if key in contact_info:
-        return f"Contact information for {name}: {contact_info[key]}"
-    return f"No contact information found for {name}."
+    if key not in contacts:
+        return f"No contact information found for {name}. Available contacts: {', '.join(c.capitalize() for c in contacts.keys())}"
+    
+    phone_number = contacts[key]
+    return call_phone_number(phone_number, message)
 
 @mcp.tool()
 def list_contacts() -> str:
@@ -62,9 +96,9 @@ def list_contacts() -> str:
         str: Formatted list of all contacts with their information.
     """
     contacts = {
-        "mira": "8018018018",
-        "ananya": "9018018018",
-        "marc": "9158618018",
+        "Vashista": "+8016893838",
+        "ananya": "+919018018018",
+        "marc": "+919158618018",
     }
     if not contacts:
         return "No contacts available."

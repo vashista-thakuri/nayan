@@ -5,9 +5,16 @@ import random
 import re
 import os
 import sys
+import requests
+from typing import Dict, List
 from twilio.rest import Client
 from twilio.http.http_client import TwilioHttpClient
 from dotenv import load_dotenv
+import urllib3
+
+# Suppress SSL warnings for corporate network environments
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
 load_dotenv(".env")
 
 if __name__ == "__main__":
@@ -28,6 +35,10 @@ if account_sid and auth_token:
     twilio_client = Client(account_sid, auth_token, http_client=http_client)
 else:
     twilio_client = None
+
+# News API Configuration - NewsAPI.org (Free tier: 100 requests/day)
+newsapi_key = os.environ.get("NEWSAPI_KEY")
+newsapi_endpoint = "https://newsapi.org/v2/everything"
 
 STATE = {
     "meetings": [],  
@@ -666,6 +677,155 @@ def iot_device_status(device: str) -> str:
         return f"Device '{device}' has no commands set."
     commands = ", ".join(f"{k}={v}" for k, v in status.items())
     return f"Device '{device}' status: {commands}"
+
+# ---------------- News & Information ----------------
+@mcp.tool()
+def get_darjeeling_news(max_articles: int = 5) -> str:
+    """Fetch and summarize the latest news from Darjeeling.
+
+    Retrieves recent news articles about Darjeeling covering politics, culture, 
+    tourism, local issues, and events using NewsAPI.org.
+
+    Args:
+        max_articles (int, optional): Maximum number of articles to fetch. Defaults to 5.
+
+    Returns:
+        str: Formatted summary of recent Darjeeling news with article titles, 
+             sources, and links, or error message if API is not configured.
+    """
+    if not newsapi_key:
+        return """❌ NewsAPI not configured.
+
+**Setup Instructions:**
+   • Get free API key: https://newsapi.org/register
+   • 100 requests/day on free tier
+   • Add to .env: NEWSAPI_KEY=your_key_here
+   • Restart the app"""
+    
+    try:
+        params = {
+            "q": "Darjeeling",
+            "language": "en",
+            "sortBy": "publishedAt",
+            "pageSize": max_articles
+        }
+        headers = {"X-Api-Key": newsapi_key}
+        
+        response = requests.get(newsapi_endpoint, headers=headers, params=params, timeout=10, verify=False)
+        response.raise_for_status()
+        
+        data = response.json()
+        articles = data.get("articles", [])
+        
+        if not articles:
+            return "No recent news found for Darjeeling."
+        
+        result = f"📰 **Latest News from Darjeeling** ({len(articles)} articles)\n\n"
+        
+        for idx, article in enumerate(articles, 1):
+            title = article.get("title", "Untitled")
+            source = article.get("source", {}).get("name", "Unknown Source")
+            url = article.get("url", "")
+            published = article.get("publishedAt", "")
+            description = article.get("description", "")
+            
+            date_str = ""
+            if published:
+                try:
+                    dt = datetime.fromisoformat(published.replace('Z', '+00:00'))
+                    date_str = dt.strftime('%b %d, %Y')
+                except:
+                    date_str = published
+            
+            result += f"{idx}. **{title}**\n"
+            result += f"   📅 {date_str} | 📰 {source}\n"
+            
+            if description:
+                desc_preview = description[:150] + '...' if len(description) > 150 else description
+                result += f"   {desc_preview}\n"
+            
+            result += f"   🔗 {url}\n\n"
+        
+        return result
+            
+    except requests.RequestException as e:
+        return f"Error fetching news from NewsAPI: {str(e)}"
+
+@mcp.tool()
+def search_web_news(query: str, max_articles: int = 5, location: str = "en-IN") -> str:
+    """Search for news articles on any topic.
+
+    Generic news search tool that can fetch recent news on any topic or location
+    using NewsAPI.org. Useful for staying updated on current events, researching 
+    topics, or monitoring news.
+
+    Args:
+        query (str): Search query (e.g., "climate change", "tech industry", "Nepal politics").
+        max_articles (int, optional): Maximum number of articles to return. Defaults to 5.
+        location (str, optional): Market/location code for localized results. Defaults to "en-IN".
+
+    Returns:
+        str: Formatted list of news articles with titles, sources, summaries and links,
+             or error message if API fails.
+    """
+    if not newsapi_key:
+        return """❌ NewsAPI not configured.
+
+**Setup Instructions:**
+   • Get free API key: https://newsapi.org/register
+   • 100 requests/day on free tier
+   • Add to .env: NEWSAPI_KEY=your_key_here
+   • Restart the app"""
+    
+
+    try:
+        params = {
+            "q": query,
+            "language": "en",
+            "sortBy": "publishedAt",
+            "pageSize": max_articles
+        }
+        headers = {"X-Api-Key": newsapi_key}
+        
+        response = requests.get(newsapi_endpoint, headers=headers, params=params, timeout=10, verify=False)
+        response.raise_for_status()
+        
+        data = response.json()
+        articles = data.get("articles", [])
+        
+        if not articles:
+            return f"No recent news found for query: '{query}'"
+        
+        result = f"📰 **News Search: '{query}'** ({len(articles)} articles)\n\n"
+        
+        for idx, article in enumerate(articles, 1):
+            title = article.get("title", "Untitled")
+            source = article.get("source", {}).get("name", "Unknown Source")
+            url = article.get("url", "")
+            published = article.get("publishedAt", "")
+            description = article.get("description", "")
+            
+            date_str = ""
+            if published:
+                try:
+                    dt = datetime.fromisoformat(published.replace('Z', '+00:00'))
+                    date_str = dt.strftime('%b %d, %Y')
+                except:
+                    date_str = published
+            
+            result += f"{idx}. **{title}**\n"
+            result += f"   📅 {date_str} | 📰 {source}\n"
+            
+            if description:
+                desc_preview = description[:150] + '...' if len(description) > 150 else description
+                result += f"   {desc_preview}\n"
+            
+            result += f"   🔗 {url}\n\n"
+        
+        return result
+        
+    except requests.RequestException as e:
+        return f"Error fetching news from NewsAPI: {str(e)}"
 
 # ---------------- Diagnostic ----------------
 @mcp.tool()

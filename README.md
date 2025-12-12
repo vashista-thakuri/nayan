@@ -53,17 +53,26 @@ Install via pip after creating a virtual environment.
 
 ---
 ## Environment Variables
-Create a `.env` file (only needed for TTS + Databricks if not already configured globally):
-```
+Create a `.env` file with your API credentials:
+```env
 # Databricks (standard pattern – adjust to your environment)
 DATABRICKS_HOST=https://<your-workspace-host>
 DATABRICKS_TOKEN=pat-or-workspace-token
+
+# Twilio (for SMS and phone calls)
+TWILIO_ACCOUNT_SID=your_account_sid
+TWILIO_AUTH_TOKEN=your_auth_token
+TWILIO_PHONE_NUMBER=your_twilio_phone_number
+
+# Bing News Search API (for news fetching)
+# Sign up at: https://azure.microsoft.com/en-us/services/cognitive-services/bing-news-search-api/
+BING_NEWS_API_KEY=your_bing_news_api_key
 
 # ElevenLabs (optional TTS)
 ELEVEN_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 VOICE_ID=<voice_id>
 ```
-If you skip TTS, leave the ElevenLabs variables unset and keep the `stream_tts` call commented in `app.py`.
+See `.env.example` for a template. If you skip TTS, leave the ElevenLabs variables unset.
 
 ---
 ## Setup & Run
@@ -107,20 +116,31 @@ Each function is exposed via FastMCP and can be invoked by the agent when releva
 
 | Tool | Purpose | Key Args |
 |------|---------|----------|
-| call_phone_number | Simulated outbound call placeholder | phone_number |
-| contact_info | Lookup simple contact directory | name |
-| send_message | Log a message to in‑memory store | contact, message |
-| schedule_meeting | Create meeting entry | title, start_iso, duration_minutes, attendees_csv |
-| list_meetings | List upcoming meetings | limit |
-| add_reminder | Add a reminder with due time | text, due_iso |
-| list_reminders | List reminders | limit |
+| call_phone_number | Place phone call via Twilio | phone_number, message |
+| call_contact | Call a saved contact | name, message |
+| list_contacts | List all saved contacts | (none) |
+| send_message | Send SMS via Twilio | contact, message |
+| schedule_meeting | Create Google Calendar meeting | title, start_iso, duration_minutes, attendees, description, location |
+| list_meetings | List upcoming Google Calendar meetings | limit |
+| add_reminder | Add reminder to Google Calendar | text, due_iso |
+| list_reminders | List reminders from Google Calendar | limit |
 | ci_trigger_pipeline | Start (simulated) pipeline | pipeline, wait |
 | ci_pipeline_status | Fetch last pipeline status | pipeline |
-| code_review_summary | Heuristic scan for issues in added lines | diff |
-| summarize_text | Truncate sentences up to word budget | text, max_words |
-| research_stub | Placeholder research output | query, max_results |
+| ci_list_pipelines | List all pipelines and status | (none) |
+| code_review_summary | Heuristic scan for issues in code diff | diff |
+| analyze_code_complexity | Analyze code complexity metrics | code |
+| summarize_text | Extract summary from text | text, max_words |
+| summarize_documentation | Summarize technical docs with focus | doc_text, focus_area |
+| research_stub | Placeholder for external search | query, max_results |
+| **get_darjeeling_news** | **Fetch latest Darjeeling news** | **max_articles** |
+| **search_web_news** | **Search news on any topic** | **query, max_articles, location** |
 | iot_device_command | Simulate IoT device state mutation | device, command, value |
-| system_state_snapshot | Snapshot counts of in‑memory collections | (none) |
+| iot_list_devices | List all IoT devices | (none) |
+| iot_device_status | Get status of specific device | device |
+| system_state_snapshot | Snapshot counts of collections | (none) |
+| system_health_check | Comprehensive health check | (none) |
+| get_current_time | Get current IST time | (none) |
+| get_day_of_week | Get day of week for any date | date_string |
 
 State is stored in the `STATE` dict inside `tools.py` and persists only for the runtime session.
 

@@ -209,4 +209,7 @@ __marimo__/
 # MLflow
 mlruns/
 
+
+# Private
 cont.md
+main/google/token.pickle

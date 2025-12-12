@@ -4,11 +4,17 @@ import uuid
 import random
 import re
 import os
-from dotenv import load_dotenv
+import sys
 from twilio.rest import Client
 from twilio.http.http_client import TwilioHttpClient
-
+from dotenv import load_dotenv
 load_dotenv(".env")
+
+if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# Helper Packages
+from main.google.calendar_service import get_calendar_service
 
 mcp = FastMCP("nayan")
 
@@ -30,6 +36,20 @@ STATE = {
     "messages": [],  
     "devices": {}, 
 }
+
+# ---------------- Utilities ----------------
+@mcp.tool()
+def get_current_time() -> str:
+    """Get the current date and time in IST (Indian Standard Time).
+
+    Returns the current system time formatted for India timezone.
+    Use this when you need to calculate reminder times or schedule events.
+
+    Returns:
+        str: Current date and time in ISO format with timezone info.
+    """
+    now = datetime.now()
+    return f"Current time: {now.strftime('%Y-%m-%d %H:%M:%S')} IST (Asia/Kolkata)"
 
 # ---------------- Communication ----------------
 @mcp.tool()
@@ -203,37 +223,86 @@ def list_meetings(limit: int = 5) -> str:
 
 @mcp.tool()
 def add_reminder(text: str, due_iso: str) -> str:
-    """Store a reminder with a due timestamp.
+    """Store a reminder with a due timestamp in Google Calendar.
+
+    Creates an actual calendar event in your Google Calendar that will send
+    notifications at the specified time. Works across all devices synced to your
+    Google account (phone, computer, tablet).
 
     Args:
-        text (str): Reminder description.
+        text (str): Reminder description (e.g., "Drink water", "Team meeting").
         due_iso (str): Due time in ISO format (YYYY-MM-DDTHH:MM[:SS]).
+                      Example: "2025-12-13T14:30" for Dec 13, 2025 at 2:30 PM.
 
     Returns:
-        str: Confirmation line with reminder ID or an error message if parsing fails.
+        str: Confirmation with event ID, or error message if creation fails.
     """
     try:
-        datetime.fromisoformat(due_iso)
+        due_datetime = datetime.fromisoformat(due_iso)
     except ValueError:
-        return "Invalid datetime format (expected ISO)."
-    rid = str(uuid.uuid4())[:8]
-    STATE["reminders"].append({"id": rid, "text": text, "due": due_iso})
-    return f"Reminder set ({rid}) due {due_iso}."
+        return "Invalid datetime format (expected ISO: YYYY-MM-DDTHH:MM[:SS])."
+    
+    # Try Google Calendar first
+    calendar = get_calendar_service()
+    if calendar:
+        event_id = calendar.create_reminder_event(text, due_datetime)
+        if event_id:
+            return f"✅ Reminder added to Google Calendar!\n📅 '{text}' due {due_iso}\n🔔 You'll get notifications on all your devices.\nEvent ID: {event_id[:8]}"
+        else:
+            # Fallback to local storage if Calendar API fails
+            rid = str(uuid.uuid4())[:8]
+            STATE["reminders"].append({"id": rid, "text": text, "due": due_iso})
+            return f"⚠️ Calendar API unavailable. Reminder stored locally ({rid}) due {due_iso}.\nNote: This won't sync across devices."
+    else:
+        # Fallback to local storage if Calendar not configured
+        rid = str(uuid.uuid4())[:8]
+        STATE["reminders"].append({"id": rid, "text": text, "due": due_iso})
+        return f"⚠️ Google Calendar not configured. Reminder stored locally ({rid}) due {due_iso}.\nSet up Calendar API for cross-platform sync."
 
 @mcp.tool()
 def list_reminders(limit: int = 10) -> str:
-    """List stored reminders ordered by due time.
+    """List upcoming reminders from Google Calendar.
+
+    Retrieves reminder events from your Google Calendar, ordered by due time.
+    Shows reminders synced across all your devices.
 
     Args:
         limit (int, optional): Max number of reminders to list. Defaults to 10.
 
     Returns:
-        str: Newline list of reminders or a message if empty.
+        str: Formatted list of upcoming reminders with times and links,
+             or message if none found.
     """
-    if not STATE["reminders"]:
-        return "No reminders set."
-    ordered = sorted(STATE["reminders"], key=lambda r: r["due"])[:limit]
-    return "\n".join(f"{r['id']}: {r['text']} (due {r['due']})" for r in ordered)
+    # Try Google Calendar first
+    calendar = get_calendar_service()
+    if calendar:
+        reminders = calendar.list_upcoming_reminders(limit)
+        if reminders:
+            lines = []
+            for r in reminders:
+                # Format datetime nicely
+                try:
+                    dt = datetime.fromisoformat(r['due'].replace('Z', '+00:00'))
+                    time_str = dt.strftime('%b %d, %Y at %I:%M %p')
+                except:
+                    time_str = r['due']
+                
+                lines.append(f"📌 {r['text']}\n   ⏰ {time_str}\n   🔗 {r['link']}")
+            
+            return f"📅 **Upcoming Reminders from Google Calendar:**\n\n" + "\n\n".join(lines)
+        else:
+            # Check local storage as fallback
+            if STATE["reminders"]:
+                ordered = sorted(STATE["reminders"], key=lambda r: r["due"])[:limit]
+                return "⚠️ Google Calendar: No reminders found.\n\n**Local reminders:**\n" + "\n".join(f"{r['id']}: {r['text']} (due {r['due']})" for r in ordered)
+            else:
+                return "No reminders set. Use add_reminder to create one!"
+    else:
+        # Fallback to local storage if Calendar not configured
+        if not STATE["reminders"]:
+            return "No local reminders set. Configure Google Calendar for cross-platform reminders."
+        ordered = sorted(STATE["reminders"], key=lambda r: r["due"])[:limit]
+        return "⚠️ Google Calendar not configured. Showing local reminders:\n" + "\n".join(f"{r['id']}: {r['text']} (due {r['due']})" for r in ordered)
 
 # ---------------- CI / CD ----------------
 @mcp.tool()

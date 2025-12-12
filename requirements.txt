@@ -1,2 +1,11 @@
-langchain
-langchain_community
+langchain==1.0.0
+langchain_mcp_adapters==0.1.14
+databricks_langchain==0.11.0
+pygame==2.6.1
+SpeechRecognition==3.10.1
+PyAudio==0.2.14
+twilio==9.8.8
+google-auth==2.35.0
+google-auth-oauthlib==1.2.1
+google-api-python-client==2.149.0
+requests==2.31.0

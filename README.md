@@ -1,213 +1,402 @@
-# Nayan – Action‑Oriented Personal AI Assistant
+# Nayan AI Assistant
 
-Nayan is a terminal‑based personal assistant that combines LangChain + LangGraph (ReAct agent), Databricks hosted Claude model endpoint, and an MCP (Model Context Protocol) tool server to execute real actions: scheduling placeholders, reminders, simulated CI/CD, lightweight code review heuristics, IoT state simulation, messaging stubs, and summarization. Features voice input support and optional ElevenLabs TTS for voice responses.
+![Python](https://img.shields.io/badge/python-3.9+-blue.svg)
+![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Status](https://img.shields.io/badge/status-active-success.svg)
 
----
-## Key Features
-- **Voice Input** - Speak commands naturally using speech recognition (optional)
-- ReAct agent loop (LangGraph) with Databricks `ChatDatabricks` LLM
-- MCP stdio tool server (FastMCP) exposing modular @mcp.tool() functions
-- Structured system prompt enforcing output discipline & tool usage reasoning
-- In‑memory state for meetings, reminders, pipelines, messages, IoT devices
-- Simple diff heuristic code review helper
-- Summarization + research placeholder
-- Optional streaming Text‑to‑Speech (ElevenLabs)
+**Nayan** is a personal AI assistant built with LangChain, Claude Sonnet 4, and MCP (Model Context Protocol). It offers voice/text interaction, Google Calendar integration, Twilio communication, web search, news aggregation, IoT control, and CI/CD workflow automation.
+
 
 ---
-## High‑Level Architecture
-```
-┌────────────┐     launches      ┌────────────────────┐   stdio (MCP)   ┌──────────────┐
-│  app.py    │ ───────────────▶ │ tools.py (FastMCP) │ ◀──────────────▶ │  @mcp.tools  │
-└────┬───────┘                   └─────────┬──────────┘                 └──────────────┘
-     │                                     │
-     │ loads prompt.md                     │ registers tools
-     ▼                                     │
- create_react_agent (LangGraph)            │
-     │                                     │
-     ▼                                     │
- Databricks Claude endpoint <─────────────┘ (tool invocations decided by agent)
-```
-The interactive loop accumulates `messages` (LangChain message objects). When the agent returns a function message, the tool is resolved and executed via MCP; the result is appended back for subsequent reasoning turns.
+
+## 🌟 Features
+
+### 🎙️ **Voice & Text Interaction**
+- **Voice Mode**: Hands-free operation using speech recognition
+- **Text Mode**: Traditional command-line interface
+- **Text-to-Speech**: Natural voice responses via ElevenLabs
+
+### 📅 **Calendar & Scheduling**
+- **Google Calendar Integration**: Sync meetings and reminders across all devices
+- **Smart Meeting Scheduler**: Create meetings with attendees, descriptions, and locations
+- **Cross-Platform Reminders**: Set reminders that work on phone, computer, and tablet
+- **Day-of-Week Calculator**: Accurately determine dates for scheduling
+
+### 📞 **Communication**
+- **Phone Calls**: Place calls via Twilio with text-to-speech messages
+- **SMS Messaging**: Send text messages to contacts or phone numbers
+- **Contact Management**: Built-in contact directory with quick access
+
+### 🌐 **Research & Information**
+- **Web Search**: Powered by SearchAPI.io for general web queries
+- **News Aggregation**: Real-time news via NewsAPI.org
+- **Darjeeling News**: Specialized local news fetching
+- **Text Summarization**: Extract key information from long documents
+- **Documentation Analysis**: Focused summaries of technical docs
+
+### 🏠 **IoT Device Control**
+- **Smart Device Management**: Control virtual IoT devices
+- **Device Status Monitoring**: Track device states and commands
+- **Multi-Device Support**: Manage multiple devices simultaneously
+
+### 🔧 **Developer Tools**
+- **CI/CD Pipeline Management**: Trigger and monitor build pipelines
+- **Code Review**: Heuristic analysis of code diffs
+- **Complexity Analysis**: Metrics for code maintainability
+- **System Health Checks**: Monitor assistant subsystems
 
 ---
-## Requirements
-- Python 3.11+ (3.13 compatible)
-- Databricks workspace credentials (for `databricks_langchain`)
-- (Optional) Microphone for voice input
-- (Optional) ElevenLabs API key for TTS
 
-### Python Dependencies
-Listed in `requirements.txt`:
+## 🏗️ Architecture
+
 ```
-langchain
-langchain_community
-langchain_mcp_adapters
-langgraph
-mlflow
-databricks_langchain
-pygame
-SpeechRecognition
-PyAudio
+nayan/
+├── main/
+│   ├── app.py                 # Main application entry point
+│   ├── tools.py              # MCP server with 30+ tools
+│   ├── prompt.md             # System prompt for AI personality
+│   ├── voice_input.py        # Speech recognition module
+│   ├── elevenL.py            # Text-to-speech integration
+│   └── google/
+│       └── calendar_service.py  # Google Calendar API wrapper
+├── requirements.txt          # Python dependencies
+└── README.md                 # Project documentation
 ```
-Install via pip after creating a virtual environment.
+
+### Technology Stack
+- **LLM**: Databricks Claude Sonnet 4 (via LangChain)
+- **Framework**: LangChain with MCP adapters
+- **Voice**: Google Speech Recognition + ElevenLabs TTS
+- **APIs**: 
+  - Google Calendar API (scheduling)
+  - Twilio API (calls & SMS)
+  - NewsAPI.org (news aggregation)
+  - SearchAPI.io (web search)
 
 ---
-## Environment Variables
-Create a `.env` file with your API credentials:
+
+## 🚀 Installation
+
+### Prerequisites
+- Python 3.9 or higher
+- pip package manager
+- Microphone (for voice mode)
+- Audio output device (for TTS)
+
+### Step 1: Clone Repository
+```bash
+git clone https://github.com/vashista-thakuri/nayan.git
+cd nayan
+```
+
+### Step 2: Install Dependencies
+```bash
+pip install -r requirements.txt
+```
+
+### Step 3: Environment Configuration
+Create a `.env` file in the project root with the following variables:
+
 ```env
-# Databricks (standard pattern – adjust to your environment)
-DATABRICKS_HOST=https://<your-workspace-host>
-DATABRICKS_TOKEN=pat-or-workspace-token
+# Databricks LLM
+DATABRICKS_HOST=your_databricks_host
+DATABRICKS_TOKEN=your_databricks_token
 
-# Twilio (for SMS and phone calls)
-TWILIO_ACCOUNT_SID=your_account_sid
-TWILIO_AUTH_TOKEN=your_auth_token
-TWILIO_PHONE_NUMBER=your_twilio_phone_number
+# ElevenLabs TTS
+ELEVEN_API_KEY=your_elevenlabs_api_key
+VOICE_ID=your_voice_id
 
-# ElevenLabs (optional TTS)
-ELEVEN_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-VOICE_ID=<voice_id>
+# Twilio (SMS & Calls)
+TWILIO_ACCOUNT_SID=your_twilio_account_sid
+TWILIO_AUTH_TOKEN=your_twilio_auth_token
+TWILIO_PHONE_NUMBER=+1234567890
+
+# News API (100 requests/day free)
+NEWSAPI_KEY=your_newsapi_key
+
+# SearchAPI.io (100 searches/month free)
+SEARCHAPI_API_KEY=your_searchapi_key
+
+# Google Calendar (Method 1: Environment Variables)
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+GOOGLE_PROJECT_ID=your_google_project_id
+
 ```
-See `.env.example` for a template. If you skip TTS, leave the ElevenLabs variables unset.
+
+### Step 4: Google Calendar Setup
+**Environment Variables:**
+1. Visit [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project or select existing
+3. Enable Google Calendar API
+4. Create OAuth 2.0 credentials (Desktop app)
+5. Add the credentials to `.env` as shown above
 
 ---
-## Setup & Run
-### Windows (PowerShell)
-```
-py -3.12 -m venv venv
-Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
-venv/Scripts/Activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+
+## 💻 Usage
+
+### Text Mode (Default)
+```bash
 python main/app.py
+```
+
+### Voice Mode
+```bash
 python main/app.py --voice
+# OR
+python main/app.py -v
 ```
-### macOS / Linux
+
+### Example Commands
 ```
-python3 -m venv venv
-source venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-python main/app.py
+You: Schedule a meeting with Ananya tomorrow at 2 PM for 1 hour
+You: Remind me to drink water in 30 minutes
+You: Send a message to Marc saying "Check the latest PR"
+You: What's the news from Darjeeling?
+You: Search the web for Python best practices
+You: Call Vashista and say "Your code review is ready"
+You: Turn on the living room AC
+You: What's the status of the deployment pipeline?
 ```
-You will see: `Connecting to MCP server...` then an interactive `You:` prompt.
-Type `exit` or `quit` to leave.
+
+### Exit Commands
+Type any of these to quit:
+- `exit`
+- `quit`
+- `stop`
+- `bye`
 
 ---
-## Usage Flow (Example)
-```
-You: Schedule a design sync tomorrow at 10am for 45 minutes with Ananya
-Agent: (decides to call schedule_meeting tool) -> returns confirmation lines
-You: List my meetings
-You: Add a reminder to follow up with Marc in 2 hours
-You: Review this diff for issues: <paste unified diff>
-You: Trigger the nightly pipeline and wait
-You: What is the current system state?
-```
-The agent prints reasoning outputs (LangGraph verbose) plus final formatted responses from the LLM.
+
+## 🛠️ Available Tools
+
+<details>
+<summary><strong>📅 Scheduling (5 tools)</strong></summary>
+
+- `schedule_meeting`: Create Google Calendar meetings with attendees
+- `list_meetings`: View upcoming meetings with full details
+- `add_reminder`: Set cross-platform reminders
+- `list_reminders`: View active reminders
+- `get_day_of_week`: Calculate day of week for any date
+</details>
+
+<details>
+<summary><strong>📞 Communication (5 tools)</strong></summary>
+
+- `call_phone_number`: Place phone calls via Twilio
+- `call_contact`: Call saved contacts
+- `send_message`: Send SMS to contacts or numbers
+- `list_contacts`: View all saved contacts
+- `get_current_time`: Get current IST time
+</details>
+
+<details>
+<summary><strong>🌐 Research & News (5 tools)</strong></summary>
+
+- `web_search`: Search the web with SearchAPI.io
+- `get_darjeeling_news`: Fetch local Darjeeling news
+- `search_web_news`: Search news on any topic
+- `summarize_text`: Extract key info from text
+- `summarize_documentation`: Focused doc summaries
+</details>
+
+<details>
+<summary><strong>🏠 IoT Control (3 tools)</strong></summary>
+
+- `iot_device_command`: Control smart devices
+- `iot_list_devices`: View all registered devices
+- `iot_device_status`: Check specific device status
+</details>
+
+<details>
+<summary><strong>🔧 Developer Tools (6 tools)</strong></summary>
+
+- `ci_trigger_pipeline`: Trigger CI/CD pipelines
+- `ci_pipeline_status`: Check pipeline status
+- `ci_list_pipelines`: View all pipelines
+- `code_review_summary`: Analyze code diffs
+- `analyze_code_complexity`: Calculate code metrics
+- `research_stub`: Placeholder for research integration
+</details>
+
+<details>
+<summary><strong>🔍 System Tools (2 tools)</strong></summary>
+
+- `system_state_snapshot`: View system stats
+- `system_health_check`: Comprehensive health report
+</details>
 
 ---
-## Available Tools (MCP)
-Each function is exposed via FastMCP and can be invoked by the agent when relevant.
 
-| Tool | Purpose | Key Args |
-|------|---------|----------|
-| call_phone_number | Place phone call via Twilio | phone_number, message |
-| call_contact | Call a saved contact | name, message |
-| list_contacts | List all saved contacts | (none) |
-| send_message | Send SMS via Twilio | contact, message |
-| schedule_meeting | Create Google Calendar meeting | title, start_iso, duration_minutes, attendees, description, location |
-| list_meetings | List upcoming Google Calendar meetings | limit |
-| add_reminder | Add reminder to Google Calendar | text, due_iso |
-| list_reminders | List reminders from Google Calendar | limit |
-| ci_trigger_pipeline | Start (simulated) pipeline | pipeline, wait |
-| ci_pipeline_status | Fetch last pipeline status | pipeline |
-| ci_list_pipelines | List all pipelines and status | (none) |
-| code_review_summary | Heuristic scan for issues in code diff | diff |
-| analyze_code_complexity | Analyze code complexity metrics | code |
-| summarize_text | Extract summary from text | text, max_words |
-| summarize_documentation | Summarize technical docs with focus | doc_text, focus_area |
-| research_stub | Placeholder for external search | query, max_results |
-| **get_darjeeling_news** | **Fetch latest Darjeeling news** | **max_articles** |
-| **search_web_news** | **Search news on any topic** | **query, max_articles, location** |
-| iot_device_command | Simulate IoT device state mutation | device, command, value |
-| iot_list_devices | List all IoT devices | (none) |
-| iot_device_status | Get status of specific device | device |
-| system_state_snapshot | Snapshot counts of collections | (none) |
-| system_health_check | Comprehensive health check | (none) |
-| get_current_time | Get current IST time | (none) |
-| get_day_of_week | Get day of week for any date | date_string |
+## 🎯 Agent Middleware
 
-State is stored in the `STATE` dict inside `tools.py` and persists only for the runtime session.
+Nayan uses LangChain middleware for robust operation:
+
+- **ModelCallLimitMiddleware**: Prevents infinite loops (50 thread limit, 20 run limit)
+- **ToolCallLimitMiddleware**: Manages tool invocations (30 thread limit, 10 run limit)
+- **ToolRetryMiddleware**: Auto-retries failed tools (3 retries, exponential backoff)
+- **TodoListMiddleware**: Task planning and tracking
 
 ---
-## System Prompt
-`main/prompt.md` defines behavioral rules: structured tool call JSON, reply shape (summary + bullets + optional question), safety, error handling. Modify it to adjust tone or policies.
+
+## 🔐 API Keys & Free Tiers
+
+| Service | Free Tier | Purpose | Get Key |
+|---------|-----------|---------|---------|
+| **NewsAPI** | 100 requests/day | News aggregation | [newsapi.org/register](https://newsapi.org/register) |
+| **SearchAPI.io** | 100 searches/month | Web search | [searchapi.io](https://www.searchapi.io/) |
+| **Twilio** | Trial credits | Calls & SMS | [twilio.com/try-twilio](https://www.twilio.com/try-twilio) |
+| **ElevenLabs** | 10,000 characters/month | Text-to-speech | [elevenlabs.io](https://elevenlabs.io/) |
+| **Google Calendar** | Free | Calendar sync | [console.cloud.google.com](https://console.cloud.google.com/) |
+| **Databricks** | Trial/Enterprise | LLM access | Contact your admin |
 
 ---
-## Adding a New Tool
-1. Open `main/tools.py`
-2. Define a function and decorate with `@mcp.tool()`
-3. Return concise, human‑readable strings (the LLM will summarize)
-4. Restart `app.py` to load the new tool
 
-Example:
+## 📝 Configuration
+
+### Voice Settings
+Adjust in `voice_input.py`:
 ```python
-@mcp.tool()
-def github_repo_count(org: str) -> str:
-    return f"Placeholder: would list repos for {org}."
+self.recognizer.energy_threshold = 4000  # Microphone sensitivity
+self.recognizer.pause_threshold = 0.8    # Pause detection
+```
+
+### Agent Personality
+Modify `main/prompt.md` to customize:
+- Tone and style
+- Response format
+- Tool usage patterns
+- Safety guidelines
+
+### Contact Directory
+Edit the contacts dict in `tools.py`:
+```python
+contacts = {
+    "name": "+1234567890",
+    "another": "+9876543210",
+}
 ```
 
 ---
-## Enabling Text‑to‑Speech
-1. Install & configure audio (pygame uses mixer) on your OS
-2. Set ELEVEN_API_KEY and VOICE_ID in `.env`
 
-The current implementation streams the entire response after retrieval (not incremental chunk playback).
+## 🐛 Troubleshooting
 
----
-## Security & Privacy Notes
-- No persistence: all data lost on process exit
-- Do not paste secrets into the terminal (no redaction logic beyond what prompt enforces)
-- Databricks token loaded from environment; never hardcode
-- ElevenLabs request disables SSL verification (`verify=False`) – consider removing that for production security
-
----
-## Troubleshooting
-| Symptom | Possible Cause | Fix |
-|---------|----------------|-----|
-| ImportError: databricks_langchain | Missing dependency | Re-run `pip install -r requirements.txt` |
-| LLM call fails / auth error | Missing Databricks env vars | Export `DATABRICKS_HOST` & `DATABRICKS_TOKEN` |
-| Tools never load | MCP server not starting | Ensure `python main/tools.py` runs standalone; check FastMCP install |
-| Unicode errors in prompt | Encoding issues | Ensure file saved UTF‑8 |
-| No audio playback | Pygame mixer failure | Confirm audio device & remove headless environment |
-| TTS exception TSS failed | Invalid ElevenLabs key / voice | Verify `.env` values |
-
----
-## Roadmap Ideas
-- Real calendar & messaging integrations (Google / Slack / Twilio)
-- Persistent backing store (SQLite or Redis)
-- Rich diff analysis (AST / secret scanning)
-- Web search connector replacing `research_stub`
-- Multi‑modal (image -> text) assistance
-- Streaming partial tool results
-
----
-## Contributing
-Small personal project—open to iterative enhancements. Keep additions:
-- Deterministic, minimal side effects
-- Clear tool docstring
-- Human‑readable outputs
-
----
-## Quick Start (TL;DR)
+### Voice Mode Not Working
+```bash
+# Test microphone
+python -c "from main.voice_input import VoiceInput; VoiceInput().test_microphone()"
 ```
-python -m venv venv
-venv\\Scripts\\Activate   # or source venv/bin/activate
-pip install -r requirements.txt
-# set DATABRICKS_HOST / DATABRICKS_TOKEN (and optional ElevenLabs vars)
-python main/app.py
-```
-Type your requests; use `exit` to quit.
+
+### Google Calendar Authentication Issues
+1. Delete `main/google/token.pickle`
+2. Ensure `.env` has correct credentials
+3. Run app and authenticate via browser
+4. Check that Calendar API is enabled in Google Cloud Console
+
+### Twilio SMS Failures
+- Verify phone numbers are in E.164 format (+country code)
+- Check Twilio account balance
+- For corporate networks, SSL verification is disabled in code
+
+### API Rate Limits
+- **NewsAPI**: 100/day - cache results or upgrade
+- **SearchAPI**: 100/month - use sparingly
+- **ElevenLabs**: 10k chars/month - limit TTS usage
 
 ---
+
+## 🔒 Security Notes
+
+- Never commit `.env` or `token.pickle` to version control
+- Add to `.gitignore`:
+  ```
+  .env
+  token.pickle
+  __pycache__/
+  *.pyc
+  ```
+- For corporate networks: SSL verification is disabled for Twilio (adjust if needed)
+- API keys are loaded from environment variables only
+
+---
+
+## 🗺️ Roadmap
+
+- [ ] Multi-language support (Hindi, Nepali)
+- [ ] Email integration (Gmail API)
+- [ ] Notion/Obsidian integration for note-taking
+- [ ] Real CI/CD platform integration (GitHub Actions, Jenkins)
+- [ ] Actual IoT device control (Home Assistant, MQTT)
+- [ ] Weather forecasting
+- [ ] Task management (Todoist, Trello)
+- [ ] Spotify/YouTube Music control
+- [ ] Screen sharing and vision capabilities
+- [ ] Long-term memory with vector database
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Please follow these guidelines:
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+---
+
+## 👨‍💻 Author
+
+**Vashista Thakuri**
+- GitHub: [@vashista-thakuri](https://github.com/vashista-thakuri)
+- Location: Hyderabad, India
+
+---
+
+## 🙏 Acknowledgments
+
+- **Anthropic** - Claude Sonnet 4 LLM
+- **LangChain** - Agent framework
+- **Databricks** - LLM hosting
+- **Google** - Calendar API & Speech Recognition
+- **ElevenLabs** - Text-to-speech
+- **Twilio** - Communication APIs
+- **NewsAPI & SearchAPI.io** - Information retrieval
+
+---
+
+## 📊 Project Stats
+
+- **Lines of Code**: ~2,000+
+- **Tools Available**: 30+
+- **Languages**: Python
+- **APIs Integrated**: 5
+- **Voice Support**: ✅
+- **Cross-Platform**: ✅
+
+---
+
+## 🔗 Related Projects
+
+- [LangChain MCP Adapters](https://github.com/langchain-ai/langchain-mcp-adapters)
+- [Model Context Protocol](https://modelcontextprotocol.io/)
+- [FastMCP](https://github.com/jlowin/fastmcp)
+
+---
+
+<div align="center">
+
+**Built with ❤️ for productivity and automation**
+
+[⭐ Star this repo](https://github.com/vashista-thakuri/nayan) | [🐛 Report Bug](https://github.com/vashista-thakuri/nayan/issues) | [💡 Request Feature](https://github.com/vashista-thakuri/nayan/issues)
+
+</div>

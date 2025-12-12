@@ -51,6 +51,25 @@ def get_current_time() -> str:
     now = datetime.now()
     return f"Current time: {now.strftime('%Y-%m-%d %H:%M:%S')} IST (Asia/Kolkata)"
 
+@mcp.tool()
+def get_day_of_week(date_string: str) -> str:
+    """Get the day of the week for any date.
+    
+    Use this tool to accurately determine what day of the week a specific date falls on.
+    This is essential for calendar operations and scheduling tasks.
+    
+    Args:
+        date_string (str): Date in YYYY-MM-DD format (e.g., '2026-01-05')
+    
+    Returns:
+        str: The day of the week with full date (e.g., 'Monday, January 5, 2026')
+    """
+    try:
+        date_obj = datetime.strptime(date_string, '%Y-%m-%d')
+        return date_obj.strftime('%A, %B %d, %Y')
+    except ValueError as e:
+        return f"Error: Invalid date format. Please use YYYY-MM-DD format. Error: {str(e)}"
+
 # ---------------- Communication ----------------
 @mcp.tool()
 def call_phone_number(phone_number: str, message: str = "Hello, this is a call from Nayan AI assistant.") -> str:

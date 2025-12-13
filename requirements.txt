@@ -1,11 +1,31 @@
+# Core LangChain and AI
 langchain==1.0.0
 langchain_mcp_adapters==0.1.14
 databricks_langchain==0.11.0
+
+# Fix dependency resolution issues
+tiktoken>=0.8.0
+tqdm>=4.66.0
+regex>=2024.7.24
+
+# Audio and Voice
 pygame==2.6.1
 SpeechRecognition==3.10.1
 PyAudio==0.2.14
+
+# Communication
 twilio==9.8.8
+
+# Google Calendar
 google-auth==2.35.0
 google-auth-oauthlib==1.2.1
 google-api-python-client==2.149.0
+
+# HTTP and Utilities
 requests==2.31.0
+python-dotenv==1.0.0
+
+# Real-time Voice Streaming
+websockets==12.0
+deepgram-sdk==3.2.7
+Flask==3.0.0

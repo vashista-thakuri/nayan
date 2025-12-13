@@ -4,7 +4,9 @@
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![Status](https://img.shields.io/badge/status-active-success.svg)
 
-**Nayan** is a personal AI assistant built with LangChain, Claude Sonnet 4, and MCP (Model Context Protocol). It offers voice/text interaction, Google Calendar integration, Twilio communication, web search, news aggregation, IoT control, and CI/CD workflow automation.
+**Nayan** is a Jarvis-like personal AI assistant built with LangChain, Claude Sonnet 4, and MCP (Model Context Protocol). It offers voice/text interaction, **real-time phone call streaming**, Google Calendar integration, Twilio communication, web search, news aggregation, IoT control, and CI/CD workflow automation.
+
+> 🆕 **NEW**: Real-time voice streaming with phone calls! Talk to Nayan over the phone with live STT, AI processing, and TTS with barge-in support. See [Voice Streaming Setup Guide](VOICE_STREAMING_SETUP.md).
 
 
 ---
@@ -15,6 +17,11 @@
 - **Voice Mode**: Hands-free operation using speech recognition
 - **Text Mode**: Traditional command-line interface
 - **Text-to-Speech**: Natural voice responses via ElevenLabs
+- **🆕 Real-Time Phone Streaming**: Call Nayan directly with bidirectional audio streaming
+  - Live speech-to-text with Deepgram
+  - Streaming responses with sub-second latency
+  - Barge-in support (interrupt AI mid-sentence)
+  - Full duplex communication over phone calls
 
 ### 📅 **Calendar & Scheduling**
 - **Google Calendar Integration**: Sync meetings and reminders across all devices
@@ -60,16 +67,33 @@ nayan/
 │   └── google/
 │       └── calendar_service.py  # Google Calendar API wrapper
 ├── requirements.txt          # Python dependencies
-└── README.md                 # Project documentation
+```
+nayan/
+├── main/
+│   ├── app.py                    # Main application entry point
+│   ├── tools.py                  # MCP server with 30+ tools
+│   ├── prompt.md                 # System prompt for AI personality
+│   ├── voice_input.py            # Speech recognition module
+│   ├── elevenL.py                # Text-to-speech integration
+│   ├── twiml_server.py          # 🆕 TwiML endpoint for incoming calls
+│   ├── voice_stream_server.py   # 🆕 WebSocket server for audio streaming
+│   └── google/
+│       └── calendar_service.py  # Google Calendar API wrapper
+├── requirements.txt              # Python dependencies
+├── start_voice_servers.py       # 🆕 Quick start for voice servers
+├── VOICE_STREAMING_SETUP.md     # 🆕 Voice streaming deployment guide
+└── README.md                     # Project documentation
 ```
 
 ### Technology Stack
 - **LLM**: Databricks Claude Sonnet 4 (via LangChain)
 - **Framework**: LangChain with MCP adapters
 - **Voice**: Google Speech Recognition + ElevenLabs TTS
+- **🆕 Real-Time Streaming**: Deepgram STT + WebSocket + Twilio Media Streams
 - **APIs**: 
   - Google Calendar API (scheduling)
-  - Twilio API (calls & SMS)
+  - Twilio API (calls & SMS + Media Streams)
+  - Deepgram API (streaming speech-to-text)
   - NewsAPI.org (news aggregation)
   - SearchAPI.io (web search)
 
@@ -147,6 +171,25 @@ python main/app.py --voice
 # OR
 python main/app.py -v
 ```
+
+### 🆕 Real-Time Phone Streaming Mode
+Start both streaming servers:
+```bash
+python start_voice_servers.py
+```
+
+Or start individually:
+```bash
+# Terminal 1: TwiML Server (handles incoming calls)
+python main/twiml_server.py
+
+# Terminal 2: WebSocket Server (audio streaming)
+python main/voice_stream_server.py
+```
+
+Then **call your Twilio phone number** to talk to Nayan in real-time!
+
+📖 **Full setup guide**: [VOICE_STREAMING_SETUP.md](VOICE_STREAMING_SETUP.md)
 
 ### Example Commands
 ```
@@ -244,6 +287,7 @@ Nayan uses LangChain middleware for robust operation:
 
 | Service | Free Tier | Purpose | Get Key |
 |---------|-----------|---------|---------|
+| **Deepgram** 🆕 | $200 credit (~45 hrs) | Streaming STT | [console.deepgram.com](https://console.deepgram.com/) |
 | **NewsAPI** | 100 requests/day | News aggregation | [newsapi.org/register](https://newsapi.org/register) |
 | **SearchAPI.io** | 100 searches/month | Web search | [searchapi.io](https://www.searchapi.io/) |
 | **Twilio** | Trial credits | Calls & SMS | [twilio.com/try-twilio](https://www.twilio.com/try-twilio) |
